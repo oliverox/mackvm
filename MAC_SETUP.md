@@ -30,6 +30,9 @@ f1 6dbf0a38f795d5481a73ecc8f3da971ba575ddf2
    **sent while the monitor is showing HDMI1**, brings it back. Some monitors ignore DDC on
    an inactive input. If so, note it: the user will have to switch back with the monitor button.
    If DDC doesn't work at all, check that DDC/CI is turned on in the monitor's on-screen menu.
+   **Confirmed on the AOC U27B3CF (15 Dec 2026): HDMI1 = 17, USB-C = 18** (not the usual 27,
+   which it ignores). Both work when sent from the Mac, including 18 while HDMI1 is showing.
+   `m1ddc get input` always returns 17 on this monitor, so check switches by looking at the screen.
 5. `./install.sh`: installs ~/Applications/MacKVM.app and a LaunchAgent, and creates
    ~/.config/mackvm/config. Fill in:
    - `psk`: on Omarchy, run `mackvmd show-psk` (ask the user for it, or ssh over and run it)

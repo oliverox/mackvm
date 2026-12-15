@@ -21,7 +21,7 @@ port = 4799
 psk = REPLACE_ME
 # shell commands run when switching (monitor input over DDC, via m1ddc)
 ddc_to_remote = /opt/homebrew/bin/m1ddc set input 17
-ddc_to_local = /opt/homebrew/bin/m1ddc set input 27
+ddc_to_local = /opt/homebrew/bin/m1ddc set input 18
 forward_media_keys = true
 CONF
   chmod 600 "$CFG"
