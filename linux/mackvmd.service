@@ -1,0 +1,11 @@
+[Unit]
+Description=mackvm: receive keyboard/trackpad from the Mac
+After=network-online.target
+
+[Service]
+ExecStart=%h/.local/bin/mackvmd
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=default.target
