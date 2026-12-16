@@ -19,9 +19,11 @@ host = omarchy.local
 port = 4799
 # paste the value printed by \`mackvmd show-psk\` on Omarchy
 psk = REPLACE_ME
-# shell commands run when switching (monitor input over DDC, via m1ddc)
+# shell commands run when switching (monitor input over DDC, via m1ddc).
+# Input numbers vary by monitor: HDMI1 is usually 17, USB-C often 27
+# (18 on the AOC U27B3CF). Leave empty to switch the monitor by hand.
 ddc_to_remote = /opt/homebrew/bin/m1ddc set input 17
-ddc_to_local = /opt/homebrew/bin/m1ddc set input 18
+ddc_to_local = /opt/homebrew/bin/m1ddc set input 27
 forward_media_keys = true
 CONF
   chmod 600 "$CFG"

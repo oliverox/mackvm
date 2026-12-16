@@ -2,6 +2,9 @@
 name = "mackvmd"
 version = "0.1.0"
 edition = "2021"
+description = "Receive a Mac's keyboard and trackpad on Linux (mackvm)"
+license = "MIT"
+repository = "https://github.com/oliverox/mackvm"
 
 [dependencies]
 aes-gcm = "0.10"
