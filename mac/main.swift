@@ -505,7 +505,8 @@ final class Controller {
 
     func goRemote() {
         guard !remote else { return }
-        guard link.isReady else {
+        // Without the event tap nothing is captured: going remote would just hide the cursor.
+        guard tap != nil, link.isReady else {
             NSSound.beep()
             return
         }
@@ -633,7 +634,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
             statusLine.title = "Not connected to \(cfg?.host ?? "?")\(why.isEmpty ? "" : ": \(why)")"
         }
         switchItem.title = remote ? "Switch to Mac  (⌃⌥⌘Space)" : "Switch to Omarchy  (⌃⌥⌘Space)"
-        switchItem.isEnabled = remote || up
+        switchItem.isEnabled = remote || (up && (ctl?.tapInstalled ?? false))
     }
 
     func menuWillOpen(_ menu: NSMenu) { refresh() }
