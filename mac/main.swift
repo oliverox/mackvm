@@ -576,6 +576,14 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var promptedForAccess = false
 
     func applicationDidFinishLaunching(_ n: Notification) {
+        // Two copies would both catch the hotkey, so each press would switch twice.
+        let me = getpid()
+        let others = NSRunningApplication.runningApplications(withBundleIdentifier: Bundle.main.bundleIdentifier ?? "")
+            .filter { $0.processIdentifier != me }
+        if let other = others.first {
+            logMsg("MacKVM is already running (pid \(other.processIdentifier)); exiting")
+            exit(0) // a clean exit, so launchd doesn't start us again
+        }
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         let menu = NSMenu()
         menu.delegate = self
@@ -691,6 +699,13 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func restart() {
         ctl?.goLocal(switchMonitor: false)
         let p = Process()
+        if let job = ProcessInfo.processInfo.environment["XPC_SERVICE_NAME"], job == "com.local.mackvm" {
+            // Started by the login agent: let launchd restart us, so it keeps managing the new copy.
+            p.executableURL = URL(fileURLWithPath: "/bin/launchctl")
+            p.arguments = ["kickstart", "-k", "gui/\(getuid())/\(job)"]
+            try? p.run()
+            return
+        }
         p.executableURL = URL(fileURLWithPath: "/bin/sh")
         p.arguments = ["-c", "sleep 1; open \"\(Bundle.main.bundlePath)\""]
         try? p.run()
