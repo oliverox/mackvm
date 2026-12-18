@@ -121,6 +121,7 @@ switching, `brew install m1ddc`.
 
 ```sh
 cd mackvm/mac
+./make-cert.sh   # optional, once: a local signing certificate so rebuilds keep their permissions
 ./install.sh     # builds MacKVM.app, installs it to ~/Applications, starts it at login
 ```
 
@@ -181,8 +182,9 @@ PRs adding monitors are welcome.
   Entry") has focus, macOS doesn't hand keystrokes to event taps, so typing stays on the
   Mac. The menu bar warns you when this is on.
 - **Keyboard layout:** physical keys are sent, and Linux applies its own layout. Use the same layout on both.
-- **Permissions after rebuilding:** the app is ad-hoc signed, so every rebuild changes its signature.
-  Remove MacKVM from Accessibility / Input Monitoring and add it again after rebuilding.
+- **Permissions after rebuilding:** without `make-cert.sh` the app is ad-hoc signed, so every rebuild
+  changes its signature: remove MacKVM from Accessibility / Input Monitoring and add it again after
+  rebuilding. With the certificate from `make-cert.sh`, rebuilds keep their permissions.
 - **One direction only:** the Mac controls Linux, not the other way round.
 
 ## Security
