@@ -65,7 +65,8 @@ machine is on it at a time. mackvm is deliberately small:
   after 4 seconds without a heartbeat. If the link drops while you're on Linux, the Mac takes
   its keyboard back and switches the monitor back.
 - **Menu bar status:** shows which machine has input and whether the link is up, with a warning
-  when macOS Secure Input is on.
+  when macOS Secure Input is on or when the monitor-switch command fails (for example, when the
+  Mac can no longer see the monitor; replugging the USB-C cable usually fixes that).
 
 ## Setup
 

@@ -6,6 +6,11 @@ import Carbon.HIToolbox
 import Cocoa
 import CryptoKit
 import Network
+import os
+
+/// Logs publicly, so messages are readable in `log show` instead of `<private>`.
+let logger = Logger(subsystem: "com.local.mackvm", category: "mackvm")
+func logMsg(_ s: String) { logger.notice("mackvm: \(s, privacy: .public)") }
 
 // MARK: - Config
 
@@ -184,7 +189,7 @@ final class Link {
 
     private func fail(_ why: String, _ my: Int, retryAfter: Double = 2) {
         guard my == epoch else { return }
-        NSLog("mackvm: %@", why)
+        logMsg(why)
         epoch += 1
         conn?.cancel()
         conn = nil
@@ -295,19 +300,32 @@ final class Link {
 
 let ddcQueue = DispatchQueue(label: "mackvm.ddc")
 
-func runShell(_ cmd: String) {
+/// Runs `cmd` off the main thread; `done` gets nil on success or a short error, on the main thread.
+func runShell(_ cmd: String, _ done: @escaping (String?) -> Void) {
     guard !cmd.isEmpty else { return }
     ddcQueue.async {
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/bin/sh")
         p.arguments = ["-c", cmd]
+        let out = Pipe()
+        p.standardOutput = out
+        p.standardError = out
+        var err: String?
         do {
             try p.run()
+            let data = out.fileHandleForReading.readDataToEndOfFile()
             p.waitUntilExit()
-            if p.terminationStatus != 0 { NSLog("mackvm: `%@` exited %d", cmd, p.terminationStatus) }
+            if p.terminationStatus != 0 {
+                let text = String(decoding: data, as: UTF8.self)
+                let first = text.split(whereSeparator: \.isNewline).first.map(String.init) ?? ""
+                let line = first.trimmingCharacters(in: .whitespaces)
+                err = line.isEmpty ? "exited \(p.terminationStatus)" : String(line.prefix(120))
+            }
         } catch {
-            NSLog("mackvm: cannot run `%@`: %@", cmd, error.localizedDescription)
+            err = "cannot run: \(error.localizedDescription)"
         }
+        if let err { logMsg("`\(cmd)` failed: \(err)") }
+        DispatchQueue.main.async { done(err) }
     }
 }
 
@@ -321,6 +339,8 @@ final class Controller {
     private var swallowKeyUps = Set<UInt16>()   // key-ups whose key-down the Mac never saw
     private var swallowButtonUps = Set<UInt8>()
     private var park = CGPoint.zero
+    /// Last monitor-switch failure, cleared by the next successful switch.
+    private(set) var monitorError = ""
     var onModeChange: (() -> Void)?
 
     private static let kSpace: UInt16 = 0x31
@@ -495,7 +515,7 @@ final class Controller {
         park = CGEvent(source: nil)?.location ?? .zero
         CGAssociateMouseAndMouseCursorPosition(0)
         CGDisplayHideCursor(CGMainDisplayID())
-        runShell(cfg.ddcToRemote)
+        switchMonitor(cfg.ddcToRemote)
         onModeChange?()
     }
 
@@ -510,8 +530,16 @@ final class Controller {
         remoteButtons.removeAll()
         CGAssociateMouseAndMouseCursorPosition(1)
         CGDisplayShowCursor(CGMainDisplayID())
-        if switchMonitor { runShell(cfg.ddcToLocal) }
+        if switchMonitor { self.switchMonitor(cfg.ddcToLocal) }
         onModeChange?()
+    }
+
+    private func switchMonitor(_ cmd: String) {
+        runShell(cmd) { [weak self] err in
+            guard let self else { return }
+            self.monitorError = err ?? ""
+            self.onModeChange?()
+        }
     }
 }
 
@@ -523,6 +551,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var link: Link?
     private var cfg: Config?
     private let statusLine = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+    private let monitorLine = NSMenuItem(title: "", action: nil, keyEquivalent: "")
     private let switchItem = NSMenuItem(title: "", action: #selector(toggle), keyEquivalent: "")
     private var configError = ""
     private var promptedForAccess = false
@@ -533,7 +562,9 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.delegate = self
         statusLine.isEnabled = false
         switchItem.target = self
+        monitorLine.isEnabled = false
         menu.addItem(statusLine)
+        menu.addItem(monitorLine)
         menu.addItem(.separator())
         menu.addItem(switchItem)
         menu.addItem(withTitle: "Reconnect", action: #selector(reconnect), keyEquivalent: "").target = self
@@ -585,7 +616,11 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let img = NSImage(systemSymbolName: remote ? "keyboard.badge.ellipsis" : "keyboard",
                           accessibilityDescription: "MacKVM")
         item.button?.image = img
-        item.button?.title = remote ? " Omarchy" : (up ? "" : " ⚠︎")
+        let monitorErr = ctl?.monitorError ?? ""
+        let warn = !up || !monitorErr.isEmpty
+        item.button?.title = (remote ? " Omarchy" : "") + (warn ? " ⚠︎" : "")
+        monitorLine.title = "Monitor switch failed: \(monitorErr)"
+        monitorLine.isHidden = monitorErr.isEmpty
         if !configError.isEmpty {
             statusLine.title = "Config error: \(configError)"
         } else if !(ctl?.tapInstalled ?? false) {
