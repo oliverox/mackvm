@@ -21,6 +21,7 @@ struct Config {
     var ddcToRemote = ""
     var ddcToLocal = ""
     var forwardMediaKeys = true
+    var switchOnConnect = true
 
     static var path: String { NSHomeDirectory() + "/.config/mackvm/config" }
 
@@ -39,6 +40,7 @@ struct Config {
             case "ddc_to_remote": c.ddcToRemote = v
             case "ddc_to_local": c.ddcToLocal = v
             case "forward_media_keys": c.forwardMediaKeys = (v == "true")
+            case "switch_on_connect": c.switchOnConnect = (v == "true")
             default: break
             }
         }
@@ -535,9 +537,25 @@ final class Controller {
         onModeChange?()
     }
 
-    private func switchMonitor(_ cmd: String) {
+    /// An external display just appeared (e.g. the USB-C cable was plugged in). If the Mac has
+    /// the input, bring the monitor to the Mac too, so the screen follows the keyboard.
+    func externalDisplayConnected() {
+        guard cfg.switchOnConnect, !remote else { return }
+        logMsg("external display connected: switching the monitor to the Mac")
+        switchMonitor(cfg.ddcToLocal, retries: 1)
+    }
+
+    private func switchMonitor(_ cmd: String, retries: Int = 0) {
         runShell(cmd) { [weak self] err in
             guard let self else { return }
+            if err != nil, retries > 0 {
+                // A display that has only just appeared may not answer DDC yet.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
+                    guard let self, !self.remote else { return }
+                    self.switchMonitor(cmd, retries: retries - 1)
+                }
+                return
+            }
             self.monitorError = err ?? ""
             self.onModeChange?()
         }
@@ -588,11 +606,32 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
             self.link = link
             self.ctl = ctl
             ensureTap()
+            watchDisplays()
             link.start()
         } catch {
             configError = error.localizedDescription
         }
         refresh()
+    }
+
+    private var displayWork: DispatchWorkItem?
+
+    private func watchDisplays() {
+        let me = Unmanaged.passUnretained(self).toOpaque()
+        CGDisplayRegisterReconfigurationCallback({ display, flags, info in
+            guard let info, flags.contains(.addFlag), !flags.contains(.beginConfigurationFlag),
+                  CGDisplayIsBuiltin(display) == 0 else { return }
+            let app = Unmanaged<App>.fromOpaque(info).takeUnretainedValue()
+            DispatchQueue.main.async { app.externalDisplayAdded() }
+        }, me)
+    }
+
+    /// Debounced: one plug-in can report several displays/changes; give DDC a moment to come up.
+    private func externalDisplayAdded() {
+        displayWork?.cancel()
+        let w = DispatchWorkItem { [weak self] in self?.ctl?.externalDisplayConnected() }
+        displayWork = w
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2, execute: w)
     }
 
     private func ensureTap() {

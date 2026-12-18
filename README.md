@@ -59,6 +59,8 @@ machine is on it at a time. mackvm is deliberately small:
 - **Trackpad:** pointer movement, click, right-click, middle/back/forward buttons,
   drag, and smooth two-finger scrolling (vertical and horizontal) using high-resolution wheel events.
 - **Monitor switching:** runs any shell command on each switch, normally `m1ddc set input N`.
+  When you plug the Mac into the monitor while the Mac has the input, it runs `ddc_to_local`
+  so the screen follows the keyboard (turn off with `switch_on_connect = false`).
 - **Encrypted:** your keystrokes (including passwords) cross the network, so the link uses
   AES-256-GCM with per-session keys derived (HKDF-SHA256) from a pre-shared key.
 - **Nothing gets stuck:** held keys and buttons are released on every switch, on disconnect, and
@@ -132,6 +134,7 @@ Then:
    ddc_to_remote = /opt/homebrew/bin/m1ddc set input 17   # monitor input for Linux (HDMI1 is usually 17)
    ddc_to_local  = /opt/homebrew/bin/m1ddc set input 27   # monitor input for the Mac (USB-C: often 27, but see below)
    forward_media_keys = true
+   switch_on_connect = true   # plugging the Mac into the monitor switches it to the Mac
    ```
 2. **Grant permissions:** System Settings → Privacy & Security → enable MacKVM under
    **Accessibility** and **Input Monitoring**.
